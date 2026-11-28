@@ -59,8 +59,8 @@ Railway builds with `npm run build` and starts with `npm start`.
 Open the deployed Vercel site and:
 
 1. Select **Check API connection** to test the browser-to-Railway request and CORS.
-   Select **Test rate limit** to send up to 75 lightweight health checks, stopping when the API
-   returns HTTP 429. This shares the same per-IP quota as other API requests.
+   Select **Test rate limit** to send 75 lightweight health checks simultaneously and check whether
+   any receive HTTP 429. This shares the same per-IP quota as other API requests.
 2. Enter a factual claim in **Check a claim** to get Gemini's grounded assessment and source links.
    The checker uses the API's configured rate limit and does not require the tester token.
 3. Enter the Railway `TESTER_TOKEN` and a recipient, then select **Send test email**.
