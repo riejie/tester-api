@@ -240,53 +240,58 @@ function App() {
 
     setResults((current) => ({
       ...current,
-      rateLimit: { state: 'running', message: 'Sending request 1…' },
+      rateLimit: {
+        state: 'running',
+        message: `Sending ${rateLimitTestMaxRequests} requests simultaneously…`,
+      },
     }))
 
-    for (let requestCount = 1; requestCount <= rateLimitTestMaxRequests; requestCount += 1) {
-      try {
-        const response = await fetch(`${apiBaseUrl}/api/health`)
+    const responses = await Promise.allSettled(
+      Array.from({ length: rateLimitTestMaxRequests }, () =>
+        fetch(`${apiBaseUrl}/api/health`),
+      ),
+    )
+    const rateLimitedCount = responses.filter(
+      (result) => result.status === 'fulfilled' && result.value.status === 429,
+    ).length
+    const failedRequests = responses.filter(
+      (result) => result.status === 'rejected',
+    )
+    const unexpectedResponses = responses.filter(
+      (result) =>
+        result.status === 'fulfilled' &&
+        !result.value.ok &&
+        result.value.status !== 429,
+    )
 
-        if (response.status === 429) {
-          setResults((current) => ({
-            ...current,
-            rateLimit: {
-              state: 'success',
-              message: `Rate limiting works: HTTP 429 received on request ${requestCount} (${requestCount} requests sent).`,
-            },
-          }))
-          return
-        }
+    if (failedRequests.length > 0 || unexpectedResponses.length > 0) {
+      const details = [
+        failedRequests.length > 0 &&
+          `${failedRequests.length} request(s) failed${failedRequests[0].status === 'rejected' && failedRequests[0].reason instanceof Error ? `: ${failedRequests[0].reason.message}` : ''}`,
+        unexpectedResponses.length > 0 &&
+          `${unexpectedResponses.length} request(s) returned unexpected HTTP ${unexpectedResponses[0].status === 'fulfilled' ? unexpectedResponses[0].value.status : ''}`,
+        rateLimitedCount > 0 && `HTTP 429 received on ${rateLimitedCount} request(s)`,
+      ].filter(Boolean).join('; ')
 
-        if (!response.ok) {
-          setResults((current) => ({
-            ...current,
-            rateLimit: {
-              state: 'error',
-              message: `Unexpected HTTP ${response.status} on request ${requestCount}; unable to confirm rate limiting.`,
-            },
-          }))
-          return
-        }
+      setResults((current) => ({
+        ...current,
+        rateLimit: {
+          state: 'error',
+          message: `${details}.`,
+        },
+      }))
+      return
+    }
 
-        setResults((current) => ({
-          ...current,
-          rateLimit: {
-            state: 'running',
-            message: `Sending requests… ${requestCount}/${rateLimitTestMaxRequests}`,
-          },
-        }))
-      } catch (error) {
-        const message = error instanceof Error ? error.message : 'The request failed'
-        setResults((current) => ({
-          ...current,
-          rateLimit: {
-            state: 'error',
-            message: `Request ${requestCount} failed before a 429 response: ${message}`,
-          },
-        }))
-        return
-      }
+    if (rateLimitedCount > 0) {
+      setResults((current) => ({
+        ...current,
+        rateLimit: {
+          state: 'success',
+          message: `Rate limiting works: HTTP 429 received on ${rateLimitedCount} of ${rateLimitTestMaxRequests} simultaneous requests.`,
+        },
+      }))
+      return
     }
 
     setResults((current) => ({
